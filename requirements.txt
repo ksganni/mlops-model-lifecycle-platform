@@ -1,0 +1,17 @@
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+scikit-learn==1.6.1
+pandas==2.2.3
+numpy==2.0.2
+mlflow==2.20.1
+evidently==0.4.40
+psycopg2-binary==2.9.10
+pydantic==2.10.6
+pydantic-settings==2.7.1
+PyYAML==6.0.2
+joblib==1.4.2
+httpx==0.28.1
+pytest==8.3.4
+pytest-cov==6.0.0
+python-dotenv==1.0.1
+cryptography==43.0.3
