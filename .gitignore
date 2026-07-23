@@ -13,7 +13,10 @@ models/
 *.pkl
 *.joblib
 
-# Data & reports (keep folders via .gitkeep)
+# Data & reports (keep folder placeholders via .gitkeep)
+data/*
+!data/raw/
+!data/processed/
 data/raw/*
 data/processed/*
 !data/raw/.gitkeep
