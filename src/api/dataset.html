@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>The Dataset · MLOps Model Lifecycle Platform</title>
+<style>
+  :root {
+    --bg: #0d1218;
+    --bg-2: #151c25;
+    --text: #e9e5da;
+    --soft: #aab2bc;
+    --muted: #67727f;
+    --rule: #2a3441;
+    --bronze: #cfae7a;
+    --bronze-soft: #a68c60;
+    --steel: #7cb0dc;
+    --serif: Georgia, "Times New Roman", serif;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: var(--sans); background: var(--bg); color: var(--text);
+    line-height: 1.55; padding-bottom: 48px;
+  }
+  body::before {
+    content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 0;
+    background:
+      radial-gradient(700px 480px at 12% 15%, rgba(207, 174, 122, .06), transparent 65%),
+      radial-gradient(800px 560px at 88% 85%, rgba(124, 176, 220, .06), transparent 65%);
+    animation: ambient 10s ease-in-out infinite alternate;
+  }
+  .sheet { position: relative; z-index: 1; max-width: 1400px; margin: 0 auto; padding: 0 clamp(24px, 4vw, 64px); }
+
+  @keyframes ambient {
+    from { opacity: .35; transform: translate3d(-30px, -20px, 0); }
+    to   { opacity: 1;   transform: translate3d(30px, 20px, 0); }
+  }
+
+  /* ---------- Background particle field ---------- */
+  .bg-field { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+  .bg-field span {
+    position: absolute; bottom: -14px; border-radius: 50%;
+    background: var(--bronze); opacity: 0;
+    animation: rise linear infinite;
+  }
+  .bg-field span.blue { background: var(--steel); }
+  @keyframes rise {
+    0%   { transform: translate3d(0, 0, 0) scale(1); opacity: 0; }
+    12%  { opacity: .38; }
+    85%  { opacity: .12; }
+    100% { transform: translate3d(60px, -110vh, 0) scale(.5); opacity: 0; }
+  }
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(18px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  .masthead { padding-top: 26px; animation: fadeUp .6s ease both; }
+  .masthead h1 {
+    font-family: var(--serif); font-weight: 400; font-size: 30px; line-height: 1.15;
+  }
+  .masthead .subtitle { margin-top: 6px; color: var(--soft); font-size: 13.5px; }
+  nav.toc { margin-top: 14px; font-size: 13px; display: flex; column-gap: 24px; flex-wrap: wrap; }
+  nav.toc a {
+    color: var(--text); text-decoration: none; border-bottom: 1px solid var(--rule);
+    padding-bottom: 2px; transition: color .2s, border-color .2s;
+  }
+  nav.toc a.active, nav.toc a:hover { border-bottom-color: var(--bronze); color: var(--bronze); }
+  .double-rule { margin-top: 16px; border-top: 2px solid var(--rule); }
+  .double-rule::after { content: ""; display: block; border-top: 1px solid var(--rule); margin-top: 3px; }
+
+  section { padding-top: 32px; animation: fadeUp .6s ease both; }
+  section:nth-of-type(1) { animation-delay: .1s; }
+  section:nth-of-type(2) { animation-delay: .2s; }
+  section:nth-of-type(3) { animation-delay: .3s; }
+  .sec-label {
+    font-family: var(--mono); font-size: 10px; letter-spacing: .22em;
+    text-transform: uppercase; color: var(--muted);
+  }
+  section h2 { font-family: var(--serif); font-weight: 400; font-size: 20px; margin-top: 2px; }
+  p.desc { color: var(--soft); font-size: 13px; margin-top: 6px; }
+
+  a { color: var(--steel); text-decoration: none; border-bottom: 1px solid var(--rule); }
+  a:hover { border-bottom-color: var(--steel); }
+
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; margin-top: 14px; }
+  th {
+    text-align: left; font-family: var(--mono); font-size: 10px; letter-spacing: .16em;
+    text-transform: uppercase; color: var(--muted); font-weight: 500;
+    padding: 7px 9px; border-bottom: 1.5px solid var(--soft);
+  }
+  td { padding: 7px 9px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+  tr { transition: background .15s; }
+  tbody tr:hover, table tr:hover { background: var(--bg-2); }
+  td code { font-family: var(--mono); font-size: 12px; color: var(--bronze); }
+  td.num { font-family: var(--mono); font-size: 12px; }
+
+  .banner {
+    margin-top: 14px; padding: 12px 16px; border-left: 3px solid var(--bronze-soft);
+    background: var(--bg-2); font-size: 12.5px; color: var(--soft);
+  }
+  .banner b { color: var(--text); }
+  .banner.aligned { border-left-color: var(--steel); }
+
+  .delta-up { font-family: var(--mono); color: var(--bronze); }
+  .delta-down { font-family: var(--mono); color: var(--steel); }
+  .delta-flat { font-family: var(--mono); color: var(--muted); }
+
+  .switch-row { margin-top: 14px; font-size: 12.5px; color: var(--muted); }
+  .switch-row a { margin-left: 12px; cursor: pointer; }
+  .switch-row a.on { color: var(--bronze); border-bottom-color: var(--bronze-soft); }
+
+  .table-scroll { margin-top: 10px; max-height: 60vh; overflow: auto; border: 1px solid var(--rule); }
+  .table-scroll table { margin-top: 0; font-size: 12px; }
+  .table-scroll th { position: sticky; top: 0; background: var(--bg); }
+  td.label-churn { font-family: var(--mono); color: var(--bronze); }
+  td.label-retain { font-family: var(--mono); color: var(--steel); }
+  .muted { color: var(--muted); font-size: 12.5px; margin-top: 8px; }
+
+  footer {
+    margin-top: 36px; padding-top: 14px; border-top: 1px solid var(--rule);
+    font-family: var(--mono); font-size: 10px; letter-spacing: .18em;
+    text-transform: uppercase; color: var(--muted); text-align: center;
+  }
+  @media (max-width: 640px) { .masthead h1 { font-size: 24px; } }
+</style>
+</head>
+<body>
+
+<div class="bg-field" aria-hidden="true">
+  <span style="left:6%;  width:4px; height:4px; animation-duration:16s; animation-delay:0s;"></span>
+  <span style="left:14%; width:3px; height:3px; animation-duration:22s; animation-delay:4s;" class="blue"></span>
+  <span style="left:26%; width:5px; height:5px; animation-duration:19s; animation-delay:8s;"></span>
+  <span style="left:38%; width:3px; height:3px; animation-duration:24s; animation-delay:2s;" class="blue"></span>
+  <span style="left:49%; width:4px; height:4px; animation-duration:17s; animation-delay:10s;"></span>
+  <span style="left:61%; width:3px; height:3px; animation-duration:21s; animation-delay:6s;"></span>
+  <span style="left:72%; width:5px; height:5px; animation-duration:25s; animation-delay:1s;" class="blue"></span>
+  <span style="left:81%; width:3px; height:3px; animation-duration:18s; animation-delay:12s;"></span>
+  <span style="left:89%; width:4px; height:4px; animation-duration:23s; animation-delay:5s;" class="blue"></span>
+  <span style="left:95%; width:3px; height:3px; animation-duration:20s; animation-delay:9s;"></span>
+</div>
+
+<div class="sheet">
+
+  <header class="masthead">
+    <h1>Data Specification</h1>
+    <p class="subtitle">
+      <b>Purpose.</b> This page documents the feature space and lets you inspect the two cohorts
+      used by drift monitoring. Synthetic generation yields a reproducible 3,000-record
+      subscription population without processing personal information.
+    </p>
+    <nav class="toc">
+      <a href="/" data-keep-session="1">Lifecycle</a>
+      <a href="/dataset" class="active">Data Specification</a>
+      <a href="/docs" target="_blank">API Reference</a>
+      <a href="/monitor/report" target="_blank">Drift Report</a>
+    </nav>
+    <div class="double-rule"></div>
+  </header>
+
+  <!-- ============ Feature dictionary ============ -->
+  <section>
+    <div class="sec-label">§ 1</div>
+    <h2>Feature Dictionary</h2>
+    <p class="desc">
+      <b>Purpose.</b> Defines each predictor and the classification target so model inputs are
+      unambiguous. <b>What you can do.</b> Use this dictionary when interpreting inference
+      inputs on the Lifecycle page or when reading relative differences in § 2.
+    </p>
+    <table>
+      <tr><th>Variable</th><th>Definition</th><th>Relevance to attrition</th></tr>
+      <tr><td><code>tenure_months</code></td><td>Duration of the subscription in months</td><td>Short tenure correlates with elevated attrition</td></tr>
+      <tr><td><code>monthly_charges</code></td><td>Recurring monthly charge (USD)</td><td>Higher charges increase termination propensity</td></tr>
+      <tr><td><code>total_charges</code></td><td>Cumulative amount billed (USD)</td><td>Proxy for accumulated investment in the service</td></tr>
+      <tr><td><code>contract_type</code></td><td>0 month-to-month · 1 one-year · 2 two-year</td><td>Month-to-month contracts impose no exit cost</td></tr>
+      <tr><td><code>num_support_tickets</code></td><td>Support cases filed in the last 12 months</td><td>Support burden indicates dissatisfaction</td></tr>
+      <tr><td><code>payment_delay_days</code></td><td>Mean payment delay in days</td><td>Late payment signals disengagement</td></tr>
+      <tr><td><code>num_services</code></td><td>Count of subscribed services (1–8)</td><td>Service breadth increases switching cost</td></tr>
+      <tr><td><code>has_tech_support</code></td><td>0 not enrolled · 1 enrolled</td><td>Enrollment correlates with retention</td></tr>
+      <tr><td><code>is_senior</code></td><td>0 no · 1 yes</td><td>Demographic covariate</td></tr>
+      <tr><td><code>avg_monthly_usage_gb</code></td><td>Mean monthly consumption (GB)</td><td>Low utilization indicates weak attachment</td></tr>
+      <tr><td><code>churned</code></td><td><b>Target:</b> 1 terminated · 0 retained</td><td>Variable estimated by the classifier</td></tr>
+    </table>
+  </section>
+
+  <!-- ============ Cohort comparison ============ -->
+  <section>
+    <div class="sec-label">§ 2</div>
+    <h2>Reference and Incoming Cohort Comparison</h2>
+    <p class="desc">
+      <b>Purpose.</b> Drift detection requires two populations: the <b>reference cohort</b>
+      (data used to train the serving model) and the <b>incoming cohort</b> (recent
+      production-like arrivals). Large relative differences explain why Stage 03 reports drift.
+    </p>
+    <p class="desc" style="margin-top:8px">
+      <b>What you can do.</b> After synthesizing a cohort on the Lifecycle page, return here to
+      verify which aggregates moved. After retraining, cohorts converge because the incoming
+      file is promoted to reference status.
+    </p>
+    <div class="banner" id="matchBanner">Loading comparison…</div>
+    <div id="compareTable"></div>
+    <div class="muted">
+      After synthesizing a cohort or running drift analysis on the Lifecycle page, return here
+      to inspect aggregate change. Returning via <b>Lifecycle</b> keeps that session. Reloading
+      the Lifecycle page restores model version 1 and clears drift results.
+    </div>
+  </section>
+
+  <!-- ============ Sample records ============ -->
+  <section>
+    <div class="sec-label">§ 3</div>
+    <h2>Sample Records</h2>
+    <p class="desc">
+      <b>Purpose.</b> Provides a transparent view of raw rows in each cohort.
+      <b>What you can do.</b> Toggle between reference and incoming samples. Prefer § 2
+      aggregates for drift interpretation; individual rows illustrate schema and encoding only.
+    </p>
+    <div class="switch-row">
+      Cohort:
+      <a id="btn-reference" class="on" onclick="loadRows('reference')">reference</a>
+      <a id="btn-current" onclick="loadRows('current')">incoming</a>
+    </div>
+    <div class="table-scroll">
+      <table id="dataTable"></table>
+    </div>
+    <div class="muted" id="rowNote"></div>
+  </section>
+
+  <footer>
+    scikit-learn · MLflow · FastAPI · Evidently · PostgreSQL · Docker · GitHub Actions
+  </footer>
+
+</div>
+
+<script>
+try {
+  document.querySelectorAll("[data-keep-session]").forEach((el) => {
+    el.addEventListener("click", () => sessionStorage.setItem("mlops_keep_session", "1"));
+  });
+} catch { /* ignore */ }
+
+let cache = { reference: null, current: null };
+
+function fmt(v) {
+  if (typeof v === "number" && !Number.isInteger(v)) return v.toFixed(2);
+  return v;
+}
+
+function renderComparison() {
+  const ref = cache.reference?.stats;
+  const cur = cache.current?.stats;
+  if (!ref || !cur) return;
+
+  const rows = [
+    ["Record count", ref.rows, cur.rows, false],
+    ["Mean monthly charges (USD)", ref.avg_monthly_charges, cur.avg_monthly_charges, true],
+    ["Mean support tickets", ref.avg_support_tickets, cur.avg_support_tickets, true],
+    ["Mean payment delay (days)", ref.avg_payment_delay_days, cur.avg_payment_delay_days, true],
+    ["Mean tenure (months)", ref.avg_tenure_months, cur.avg_tenure_months, true],
+    ["Churn rate", (ref.churn_rate * 100).toFixed(1) + "%", (cur.churn_rate * 100).toFixed(1) + "%", false],
+  ];
+
+  let maxRel = 0;
+  let html = `<table>
+    <tr><th>Statistic</th><th>Reference cohort</th><th>Incoming cohort</th><th>Relative difference</th></tr>`;
+  for (const [label, a, b, numeric] of rows) {
+    let diffCell = "<span class='delta-flat'>–</span>";
+    if (numeric && typeof a === "number" && typeof b === "number" && a !== 0) {
+      const rel = ((b - a) / Math.abs(a)) * 100;
+      maxRel = Math.max(maxRel, Math.abs(rel));
+      if (Math.abs(rel) < 1) {
+        diffCell = "<span class='delta-flat'>≈ 0%</span>";
+      } else {
+        const cls = rel > 0 ? "delta-up" : "delta-down";
+        diffCell = `<span class="${cls}">${rel > 0 ? "+" : "−"}${Math.abs(rel).toFixed(0)}%</span>`;
+      }
+    } else if (String(a) === String(b)) {
+      diffCell = "<span class='delta-flat'>identical</span>";
+    }
+    html += `<tr>
+      <td>${label}</td>
+      <td class="num">${fmt(a)}</td>
+      <td class="num">${fmt(b)}</td>
+      <td>${diffCell}</td>
+    </tr>`;
+  }
+  html += "</table>";
+  document.getElementById("compareTable").innerHTML = html;
+
+  const banner = document.getElementById("matchBanner");
+  if (maxRel < 3) {
+    banner.className = "banner aligned";
+    banner.innerHTML = `<b>Cohorts aligned.</b> The reference and incoming distributions are
+      statistically consistent. This state is expected immediately after retraining, when the
+      incoming cohort has been promoted to reference status and measured drift approaches 0%.
+      Synthesize a new cohort from the Lifecycle page to induce divergence.`;
+  } else {
+    banner.className = "banner";
+    banner.innerHTML = `<b>Cohorts diverge - distribution drift present.</b> The serving model
+      was trained on the reference column; production data now resembles the incoming column.
+      The relative differences below quantify the shift that drift monitoring detects.`;
+  }
+}
+
+function renderTable(columns, rows) {
+  const table = document.getElementById("dataTable");
+  const churnIdx = columns.indexOf("churned");
+  let html = "<tr>" + columns.map(c => `<th>${c.replaceAll("_", " ")}</th>`).join("") + "</tr>";
+  for (const row of rows) {
+    html += "<tr>" + row.map((v, i) => {
+      if (i === churnIdx) {
+        return v === 1
+          ? `<td class="label-churn">1 · churned</td>`
+          : `<td class="label-retain">0 · retained</td>`;
+      }
+      return `<td class="num">${fmt(v)}</td>`;
+    }).join("") + "</tr>";
+  }
+  table.innerHTML = html;
+}
+
+async function fetchPreview(which) {
+  const r = await fetch(`/data/preview?which=${which}&limit=50`);
+  const d = await r.json();
+  if (!r.ok) throw new Error(d.detail || "failed");
+  cache[which] = d;
+  return d;
+}
+
+async function loadRows(which) {
+  document.getElementById("btn-reference").className = which === "reference" ? "on" : "";
+  document.getElementById("btn-current").className = which === "current" ? "on" : "";
+  try {
+    const d = cache[which] || await fetchPreview(which);
+    renderTable(d.columns, d.rows);
+    document.getElementById("rowNote").textContent =
+      `Displaying the first ${d.rows.length} of ${d.stats.rows} records in the ${which} cohort.`;
+  } catch (e) {
+    document.getElementById("rowNote").textContent = "Record retrieval failed: " + e;
+  }
+}
+
+async function boot() {
+  try {
+    await Promise.all([fetchPreview("reference"), fetchPreview("current")]);
+    renderComparison();
+    await loadRows("reference");
+  } catch (e) {
+    document.getElementById("matchBanner").textContent =
+      "Data unavailable: " + e + ". Generate datasets with: python scripts/generate_data.py";
+  }
+}
+
+boot();
+</script>
+</body>
+</html>

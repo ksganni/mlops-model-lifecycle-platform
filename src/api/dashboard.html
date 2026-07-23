@@ -1,0 +1,698 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>MLOps Model Lifecycle Platform · Customer Churn</title>
+<style>
+  :root {
+    --bg: #0d1218;
+    --bg-2: #151c25;
+    --text: #e9e5da;
+    --soft: #aab2bc;
+    --muted: #67727f;
+    --rule: #2a3441;
+    --bronze: #cfae7a;
+    --bronze-soft: #a68c60;
+    --steel: #7cb0dc;
+    --terminal-bg: #0a0e13;
+    --serif: Georgia, "Times New Roman", serif;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    font-family: var(--sans);
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.55;
+    padding-bottom: 48px;
+  }
+  body::before {
+    content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 0;
+    background:
+      radial-gradient(700px 480px at 12% 15%, rgba(207, 174, 122, .06), transparent 65%),
+      radial-gradient(800px 560px at 88% 85%, rgba(124, 176, 220, .06), transparent 65%);
+    animation: ambient 10s ease-in-out infinite alternate;
+  }
+  .sheet { position: relative; z-index: 1; max-width: 1400px; margin: 0 auto; padding: 0 clamp(24px, 4vw, 64px); }
+
+  @keyframes ambient {
+    from { opacity: .35; transform: translate3d(-30px, -20px, 0); }
+    to   { opacity: 1;   transform: translate3d(30px, 20px, 0); }
+  }
+
+  /* ---------- Background particle field ---------- */
+  .bg-field { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+  .bg-field span {
+    position: absolute; bottom: -14px; border-radius: 50%;
+    background: var(--bronze); opacity: 0;
+    animation: rise linear infinite;
+  }
+  .bg-field span.blue { background: var(--steel); }
+  @keyframes rise {
+    0%   { transform: translate3d(0, 0, 0) scale(1); opacity: 0; }
+    12%  { opacity: .38; }
+    85%  { opacity: .12; }
+    100% { transform: translate3d(60px, -110vh, 0) scale(.5); opacity: 0; }
+  }
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(18px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes nodeGlow {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(207, 174, 122, .05); }
+    50%      { box-shadow: 0 0 18px 2px rgba(207, 174, 122, .45); }
+  }
+  @keyframes flow { to { background-position: 0 16px; } }
+  @keyframes blink { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0; } }
+
+  /* ---------- Masthead ---------- */
+  .masthead { padding-top: 26px; animation: fadeUp .6s ease both; }
+  .masthead h1 {
+    font-family: var(--serif); font-weight: 400; font-size: 30px;
+    letter-spacing: -0.01em; line-height: 1.15;
+  }
+  .masthead .subtitle {
+    margin-top: 6px; color: var(--soft); font-size: 13.5px;
+  }
+  nav.toc { margin-top: 14px; font-size: 13px; display: flex; column-gap: 24px; flex-wrap: wrap; }
+  nav.toc a {
+    color: var(--text); text-decoration: none; border-bottom: 1px solid var(--rule);
+    padding-bottom: 2px; transition: color .2s, border-color .2s;
+  }
+  nav.toc a.active, nav.toc a:hover { border-bottom-color: var(--bronze); color: var(--bronze); }
+
+  .double-rule { margin-top: 16px; border-top: 2px solid var(--rule); }
+  .double-rule::after { content: ""; display: block; border-top: 1px solid var(--rule); margin-top: 3px; }
+
+  /* ---------- Pipeline stages ---------- */
+  .stage { display: flex; padding-top: 30px; animation: fadeUp .6s ease both; }
+  .stage:nth-of-type(1) { animation-delay: .1s; }
+  .stage:nth-of-type(2) { animation-delay: .2s; }
+  .stage:nth-of-type(3) { animation-delay: .3s; }
+  .stage:nth-of-type(4) { animation-delay: .4s; }
+
+  .rail { flex: 0 0 62px; display: flex; flex-direction: column; align-items: center; }
+  .node {
+    font-family: var(--mono); font-size: 12px; color: var(--bronze);
+    border: 1.5px solid var(--bronze-soft); width: 38px; height: 38px; border-radius: 50%;
+    display: grid; place-items: center; background: var(--bg); z-index: 1;
+    animation: nodeGlow 3.2s ease-in-out infinite;
+  }
+  .stage:nth-of-type(2) .node { animation-delay: .8s; }
+  .stage:nth-of-type(3) .node { animation-delay: 1.6s; }
+  .stage:nth-of-type(4) .node { animation-delay: 2.4s; }
+  .rail .line {
+    flex: 1; width: 2px; margin-top: 6px; opacity: .55;
+    background: repeating-linear-gradient(to bottom, var(--bronze-soft) 0 7px, transparent 7px 16px);
+    animation: flow 1.4s linear infinite;
+  }
+  .stage:last-of-type .rail .line { background: transparent; animation: none; }
+
+  .content { flex: 1; min-width: 0; padding-left: 12px; padding-bottom: 14px; }
+  .content h2 { font-family: var(--serif); font-weight: 400; font-size: 20px; line-height: 1.25; }
+  .content .role {
+    font-family: var(--mono); font-size: 10px; letter-spacing: .22em; text-transform: uppercase;
+    color: var(--muted); margin-bottom: 3px;
+  }
+  .content p.desc { color: var(--soft); font-size: 13px; margin-top: 6px; }
+
+  .note {
+    margin-top: 12px; padding: 10px 14px; border-left: 3px solid var(--bronze-soft);
+    background: var(--bg-2); font-size: 12.5px; color: var(--soft);
+  }
+  .note b { color: var(--text); }
+  a { color: var(--steel); text-decoration: none; border-bottom: 1px solid var(--rule); }
+  a:hover { border-bottom-color: var(--steel); }
+
+  /* ---------- Registry ledger ---------- */
+  .ledger { margin-top: 12px; }
+  .ledger .row {
+    display: flex; justify-content: space-between; align-items: baseline;
+    padding: 7px 2px; border-bottom: 1px solid var(--rule); font-size: 13px;
+    transition: background .2s;
+  }
+  .ledger .row:hover { background: var(--bg-2); }
+  .ledger .row .k { color: var(--muted); font-size: 12px; }
+  .ledger .row .v { font-family: var(--mono); font-size: 13px; }
+  .ledger .row .v.big { font-size: 16px; color: var(--bronze); }
+
+  /* ---------- Controls ---------- */
+  button {
+    font-family: var(--mono); font-size: 11.5px; letter-spacing: .14em; text-transform: uppercase;
+    background: var(--bronze-soft); color: #0d1218; border: 1.5px solid var(--bronze-soft);
+    padding: 10px 22px; cursor: pointer; margin-top: 14px;
+    position: relative; overflow: hidden;
+    transition: background .2s, border-color .2s, transform .15s;
+  }
+  button:hover { background: var(--bronze); border-color: var(--bronze); transform: translateY(-1px); }
+  button:disabled { opacity: .45; cursor: wait; transform: none; }
+  button.outline { background: transparent; color: var(--text); border-color: var(--rule); }
+  button.outline:hover { color: var(--bronze); border-color: var(--bronze-soft); background: transparent; }
+  .btn-row { display: flex; column-gap: 12px; flex-wrap: wrap; align-items: center; }
+
+  .preset-row { margin-top: 12px; font-size: 12.5px; color: var(--muted); }
+  .preset-row a { margin-left: 12px; cursor: pointer; }
+
+  /* ---------- Form ---------- */
+  .fields { display: flex; flex-wrap: wrap; column-gap: 32px; row-gap: 14px; margin-top: 12px; }
+  .field { flex: 1 1 180px; min-width: 170px; max-width: 260px; }
+  .field label {
+    display: block; font-family: var(--mono); font-size: 9.5px; letter-spacing: .14em;
+    text-transform: uppercase; color: var(--muted); margin-bottom: 3px;
+  }
+  .field input, .field select {
+    width: 100%; font-family: var(--mono); font-size: 13.5px; color: var(--text);
+    background: transparent; border: none; border-bottom: 1.5px solid var(--rule);
+    padding: 4px 1px; border-radius: 0; transition: border-color .2s;
+  }
+  .field select option { background: var(--bg-2); color: var(--text); }
+  .field input:focus, .field select:focus { outline: none; border-bottom-color: var(--bronze); }
+
+  /* ---------- Result callout ---------- */
+  .finding {
+    margin-top: 18px; border: 1px solid var(--rule); border-left: 3px solid var(--steel);
+    padding: 14px 18px; display: none; background: var(--bg-2);
+  }
+  .finding.show { display: block; animation: fadeUp .4s ease both; }
+  .finding.attn { border-left-color: var(--bronze); }
+  .finding .headline { font-family: var(--serif); font-size: 18px; }
+  .finding .headline .figure { font-family: var(--mono); color: var(--bronze); }
+  .finding .body { font-size: 12.5px; color: var(--soft); margin-top: 6px; }
+
+  /* ---------- Meter ---------- */
+  .meter-block { margin-top: 16px; display: none; }
+  .meter-block.show { display: block; animation: fadeUp .4s ease both; }
+  .meter-readout { font-family: var(--mono); font-size: 12px; display: flex; justify-content: space-between; }
+  .meter-readout .state { letter-spacing: .16em; text-transform: uppercase; }
+  .meter-readout .state.attn { color: var(--bronze); }
+  .meter-readout .state.ok { color: var(--steel); }
+  .meter { position: relative; height: 6px; background: var(--bg-2); margin-top: 8px; border: 1px solid var(--rule); }
+  .meter-fill { height: 100%; width: 0%; background: var(--steel); transition: width .9s cubic-bezier(.2,.8,.3,1); }
+  .meter-fill.attn { background: var(--bronze); }
+  .meter-tick { position: absolute; top: -5px; bottom: -5px; width: 1.5px; background: var(--text); }
+  .meter-tick::after {
+    content: "threshold"; position: absolute; top: -16px; left: -24px;
+    font-family: var(--mono); font-size: 9px; letter-spacing: .1em; color: var(--muted);
+  }
+  .meter-note { margin-top: 14px; font-size: 12.5px; color: var(--soft); }
+  .wave-note { font-family: var(--mono); font-size: 11.5px; color: var(--bronze); margin-top: 8px; }
+
+  /* ---------- Terminal ---------- */
+  .terminal {
+    margin-top: 16px; background: var(--terminal-bg); color: var(--bronze);
+    font-family: var(--mono); font-size: 12px; line-height: 1.7;
+    padding: 14px 16px; white-space: pre-wrap; display: none;
+    border: 1px solid var(--rule);
+  }
+  .terminal.show { display: block; animation: fadeUp .4s ease both; }
+  .terminal::before {
+    content: "churn-platform :: retraining log"; display: block; color: var(--muted);
+    font-size: 10px; letter-spacing: .18em; text-transform: uppercase; margin-bottom: 8px;
+  }
+  .terminal::after {
+    content: "▌"; color: var(--bronze); animation: blink 1.1s step-end infinite;
+  }
+
+  /* ---------- Footer ---------- */
+  footer {
+    margin-top: 36px; padding-top: 14px; border-top: 1px solid var(--rule);
+    font-family: var(--mono); font-size: 10px; letter-spacing: .18em;
+    text-transform: uppercase; color: var(--muted); text-align: center;
+  }
+
+  @media (max-width: 640px) {
+    .masthead h1 { font-size: 24px; }
+    .rail { flex: 0 0 48px; }
+    .node { width: 32px; height: 32px; font-size: 11px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="bg-field" aria-hidden="true">
+  <span style="left:6%;  width:4px; height:4px; animation-duration:16s; animation-delay:0s;"></span>
+  <span style="left:14%; width:3px; height:3px; animation-duration:22s; animation-delay:4s;" class="blue"></span>
+  <span style="left:26%; width:5px; height:5px; animation-duration:19s; animation-delay:8s;"></span>
+  <span style="left:38%; width:3px; height:3px; animation-duration:24s; animation-delay:2s;" class="blue"></span>
+  <span style="left:49%; width:4px; height:4px; animation-duration:17s; animation-delay:10s;"></span>
+  <span style="left:61%; width:3px; height:3px; animation-duration:21s; animation-delay:6s;"></span>
+  <span style="left:72%; width:5px; height:5px; animation-duration:25s; animation-delay:1s;" class="blue"></span>
+  <span style="left:81%; width:3px; height:3px; animation-duration:18s; animation-delay:12s;"></span>
+  <span style="left:89%; width:4px; height:4px; animation-duration:23s; animation-delay:5s;" class="blue"></span>
+  <span style="left:95%; width:3px; height:3px; animation-duration:20s; animation-delay:9s;"></span>
+</div>
+
+<div class="sheet">
+
+  <header class="masthead">
+    <h1>MLOps Model Lifecycle Platform</h1>
+    <p class="subtitle">
+      Customer churn prediction with end-to-end model operations: training, experiment
+      tracking, versioned deployment, drift monitoring, and automated retraining.
+      Reloading this page restores model version 1 and clears the drift panel.
+      Opening Data Specification (then returning), API Reference, or the Drift Report
+      preserves the active session where you left off.
+    </p>
+    <nav class="toc">
+      <a href="/" class="active">Lifecycle</a>
+      <a href="/dataset" data-keep-session="1">Data Specification</a>
+      <a href="/docs" target="_blank">API Reference</a>
+      <a href="/monitor/report" target="_blank">Drift Report</a>
+    </nav>
+    <div class="btn-row" style="margin-top:14px">
+      <button type="button" class="outline" id="resetBtn" onclick="resetSession()">Reset demonstration session</button>
+    </div>
+    <div class="double-rule"></div>
+  </header>
+
+  <!-- ================= 01 REGISTRY ================= -->
+  <section class="stage" id="registry">
+    <div class="rail"><span class="node">01</span><span class="line"></span></div>
+    <div class="content">
+      <div class="role">Training &amp; Registry</div>
+      <h2>Model Provenance</h2>
+      <p class="desc">
+        <b>Purpose.</b> This panel reports the classifier currently loaded by the inference service.
+        In production MLOps, every training run is registered as an immutable version so operators
+        can audit which artifact is serving traffic and roll back if needed.
+      </p>
+      <p class="desc" style="margin-top:8px">
+        <b>What you can do.</b> Read the registry fields below. After Stage 04 retraining, the
+        version and metrics update automatically. Each retrain in the active session advances
+        as v2, v3, and so on. Reloading this page (or using <b>Reset demonstration session</b>)
+        returns to version 1.
+      </p>
+      <div class="ledger">
+        <div class="row"><span class="k">Registered identifier</span><span class="v" id="rModel">–</span></div>
+        <div class="row"><span class="k">Model version</span><span class="v big" id="rVersion">–</span></div>
+        <div class="row"><span class="k">Hold-out accuracy</span><span class="v" id="rAcc">–</span></div>
+        <div class="row"><span class="k">Weighted F1 score</span><span class="v" id="rF1">–</span></div>
+        <div class="row"><span class="k">Service state</span><span class="v" id="rState">–</span></div>
+      </div>
+      <div class="note">
+        <b>Field guide.</b> Identifier names the registered model; version is the artifact
+        revision; accuracy and F1 summarize hold-out performance; service state indicates whether
+        the model file is available for inference.
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 02 INFERENCE ================= -->
+  <section class="stage" id="inference">
+    <div class="rail"><span class="node">02</span><span class="line"></span></div>
+    <div class="content">
+      <div class="role">Serving</div>
+      <h2>Inference</h2>
+      <p class="desc">
+        <b>Purpose.</b> This stage demonstrates online serving: an application submits a
+        subscriber feature vector and receives a churn classification with probability. The same
+        FastAPI endpoint would be called by a CRM, billing system, or retention workflow.
+      </p>
+      <p class="desc" style="margin-top:8px">
+        <b>What you can do.</b> Choose a reference profile, adjust any feature, then evaluate.
+        Compare a low-risk retained subscriber with a high-risk attrition candidate to observe
+        how the decision boundary responds.
+      </p>
+
+      <div class="preset-row">
+        Reference profiles:
+        <a onclick="fillPreset('loyal')">low-risk subscriber</a>
+        <a onclick="fillPreset('risky')">high-risk subscriber</a>
+      </div>
+      <div class="note" style="margin-top:10px">
+        <b>Why presets exist.</b> They provide validated feature combinations so you can
+        exercise the API without inventing values. Dropdown fields constrain categorical
+        variables to admissible encodings.
+      </div>
+
+      <div class="fields" id="inputs"></div>
+      <button onclick="predict()" id="predictBtn">Evaluate subscriber</button>
+
+      <div class="finding" id="predResult">
+        <div class="headline" id="predHeadline"></div>
+        <div class="body" id="predWhy"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 03 MONITORING ================= -->
+  <section class="stage" id="monitoring">
+    <div class="rail"><span class="node">03</span><span class="line"></span></div>
+    <div class="content">
+      <div class="role">Observability</div>
+      <h2>Distribution Drift Analysis</h2>
+      <p class="desc">
+        <b>Purpose.</b> After deployment, production traffic may diverge from the training
+        distribution. Drift monitoring compares the reference cohort (training data) with the
+        incoming cohort (recent production-like data) and quantifies how many features have
+        shifted. Elevated drift means the serving model is no longer representative.
+      </p>
+      <p class="desc" style="margin-top:8px">
+        <b>What you can do.</b> Run the analysis on the current files, or first synthesize a new
+        incoming cohort to induce a measurable shift. Open
+        <a href="/dataset" data-keep-session="1">Data Specification</a> to inspect aggregates,
+        then return here to continue - the meter is restored. A full page reload clears it and
+        resets to version 1. Proceed to Stage 04 when the meter crosses the threshold.
+      </p>
+
+      <div class="note">
+        <b>Why “Synthesize incoming cohort” is present.</b> In production, new customers arrive
+        continuously and their feature distributions change (pricing, product mix, seasonality).
+        This control simulates that arrival process by writing a shifted cohort file. Without it,
+        the reference and incoming datasets would remain static and drift analysis would never
+        demonstrate a failure mode. Use it when you want to force a distribution change; use
+        “Execute drift analysis” alone when you only want to score the datasets already on disk.
+      </div>
+
+      <div class="btn-row">
+        <button onclick="checkDrift()" id="driftBtn" class="outline">Execute drift analysis</button>
+        <button onclick="simulateWave()" id="waveBtn" class="outline">Synthesize incoming cohort</button>
+      </div>
+
+      <div class="meter-block" id="driftBox">
+        <div class="meter-readout">
+          <span class="state" id="driftState">–</span>
+          <span id="driftFigure">–</span>
+        </div>
+        <div class="meter">
+          <div class="meter-fill" id="driftFill"></div>
+          <div class="meter-tick" id="driftTick" style="left:20%"></div>
+        </div>
+        <div class="meter-note" id="driftText"></div>
+        <div class="wave-note" id="waveText"></div>
+        <div class="meter-note">
+          Full per-feature analysis: <a href="/monitor/report" target="_blank">Evidently drift report</a>
+          (opens the detailed statistical report generated by the last analysis).
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 04 RETRAINING ================= -->
+  <section class="stage" id="retraining">
+    <div class="rail"><span class="node">04</span><span class="line"></span></div>
+    <div class="content">
+      <div class="role">Automation</div>
+      <h2>Conditional Retraining</h2>
+      <p class="desc">
+        <b>Purpose.</b> Monitoring alone does not remediate model decay. This stage closes the
+        loop: when drift exceeds the threshold, the platform promotes the incoming cohort to
+        reference status, retrains the classifier, registers a new version, and reloads the
+        serving artifact without restarting the API process.
+      </p>
+      <p class="desc" style="margin-top:8px">
+        <b>What you can do.</b> After Stage 03 reports drift, execute this control. The terminal
+        log records pre-/post-drift and the new version. Stage 01 updates automatically.
+        Reloading this page returns to version 1 and clears the drift panel.
+      </p>
+      <div class="note">
+        <b>Expected outcome.</b> Post-retraining drift approaches 0% because reference and
+        incoming cohorts are realigned. Near-zero drift means the model matches current data;
+        it does not imply that a new production wave has arrived. Synthesize another cohort in
+        Stage 03 to repeat the detect-and-retrain cycle.
+      </div>
+      <button onclick="retrain()" id="retrainBtn">Evaluate drift and retrain</button>
+      <div class="terminal" id="retrainLog"></div>
+    </div>
+  </section>
+
+  <footer>
+    scikit-learn · MLflow · FastAPI · Evidently · PostgreSQL · Docker · GitHub Actions
+  </footer>
+
+</div>
+
+<script>
+const FIELDS = {
+  tenure_months:        { label: "Tenure (months)", loyal: 60,  risky: 3 },
+  monthly_charges:      { label: "Monthly charges (USD)", loyal: 45,  risky: 98 },
+  total_charges:        { label: "Total charges (USD)", loyal: 2700, risky: 294 },
+  contract_type: {
+    label: "Contract type",
+    loyal: 2, risky: 0,
+    options: [
+      { value: 0, text: "0 · Month-to-month" },
+      { value: 1, text: "1 · One year" },
+      { value: 2, text: "2 · Two year" },
+    ],
+  },
+  num_support_tickets:  { label: "Support tickets (12 mo)", loyal: 0, risky: 6 },
+  payment_delay_days:   { label: "Mean payment delay (days)", loyal: 0, risky: 14 },
+  num_services: {
+    label: "Subscribed services",
+    loyal: 5, risky: 1,
+    options: [1,2,3,4,5,6,7,8].map(n => ({ value: n, text: String(n) })),
+  },
+  has_tech_support: {
+    label: "Technical support",
+    loyal: 1, risky: 0,
+    options: [
+      { value: 0, text: "0 · Not enrolled" },
+      { value: 1, text: "1 · Enrolled" },
+    ],
+  },
+  is_senior: {
+    label: "Senior citizen",
+    loyal: 0, risky: 0,
+    options: [
+      { value: 0, text: "0 · No" },
+      { value: 1, text: "1 · Yes" },
+    ],
+  },
+  avg_monthly_usage_gb: { label: "Mean monthly usage (GB)", loyal: 190, risky: 45 },
+};
+
+const inputsDiv = document.getElementById("inputs");
+for (const [key, meta] of Object.entries(FIELDS)) {
+  let control;
+  if (meta.options) {
+    const opts = meta.options.map(o =>
+      `<option value="${o.value}" ${o.value === meta.loyal ? "selected" : ""}>${o.text}</option>`
+    ).join("");
+    control = `<select id="f_${key}">${opts}</select>`;
+  } else {
+    control = `<input type="number" step="any" id="f_${key}" value="${meta.loyal}">`;
+  }
+  inputsDiv.insertAdjacentHTML("beforeend",
+    `<div class="field"><label>${meta.label}</label>${control}</div>`);
+}
+
+function fillPreset(kind) {
+  for (const [key, meta] of Object.entries(FIELDS)) {
+    document.getElementById("f_" + key).value = meta[kind === "loyal" ? "loyal" : "risky"];
+  }
+  document.getElementById("predResult").className = "finding";
+}
+
+async function loadHealth() {
+  try {
+    const r = await fetch("/health");
+    const d = await r.json();
+    const ok = d.status === "ok";
+    const m = d.metadata || {};
+    const acc = m.accuracy ? (m.accuracy * 100).toFixed(1) + "%" : "–";
+    const f1  = m.f1_weighted ? (m.f1_weighted * 100).toFixed(1) + "%" : "–";
+    const ver = m.model_version != null ? "v" + m.model_version : "–";
+
+    document.getElementById("rModel").textContent = m.model_name ?? "–";
+    document.getElementById("rVersion").textContent = ver;
+    document.getElementById("rAcc").textContent = acc;
+    document.getElementById("rF1").textContent = f1;
+    document.getElementById("rState").textContent = ok ? "OPERATIONAL" : "MODEL ABSENT";
+    return true;
+  } catch {
+    document.getElementById("rState").textContent = "API UNREACHABLE";
+    return false;
+  }
+}
+
+async function resetSession() {
+  const btn = document.getElementById("resetBtn");
+  if (btn) { btn.disabled = true; btn.textContent = "Resetting…"; }
+  document.getElementById("rState").textContent = "RESTORING BASELINE…";
+  try {
+    const r = await fetch("/demo/reset", { method: "POST" });
+    if (!r.ok) {
+      const d = await r.json().catch(() => ({}));
+      throw new Error(typeof d.detail === "string" ? d.detail : (d.detail || "reset failed"));
+    }
+    document.getElementById("driftBox").classList.remove("show");
+    document.getElementById("retrainLog").className = "terminal";
+    document.getElementById("retrainLog").textContent = "";
+    document.getElementById("predResult").className = "finding";
+    document.getElementById("waveText").textContent = "";
+  } catch (e) {
+    document.getElementById("rState").textContent = "RESET FAILED - RESTART API";
+    console.warn("Demo reset skipped:", e);
+    alert("Session reset failed: " + e);
+  }
+  await loadHealth();
+  if (btn) { btn.disabled = false; btn.textContent = "Reset demonstration session"; }
+}
+
+async function restoreDriftFromServer() {
+  try {
+    const r = await fetch("/monitor/summary");
+    if (!r.ok) return;
+    const d = await r.json();
+    if (d && typeof d.drift_share === "number") {
+      showDrift(d);
+      document.getElementById("waveText").textContent =
+        "Restored from the last saved drift summary after returning from another page.";
+    }
+  } catch {
+    /* no prior summary */
+  }
+}
+
+function markKeepSession() {
+  try { sessionStorage.setItem("mlops_keep_session", "1"); } catch { /* ignore */ }
+}
+
+document.querySelectorAll("[data-keep-session]").forEach((el) => {
+  el.addEventListener("click", markKeepSession);
+});
+
+async function boot() {
+  const nav = performance.getEntriesByType("navigation")[0];
+  const isReload = Boolean(nav && nav.type === "reload");
+  let keep = false;
+  try {
+    keep = sessionStorage.getItem("mlops_keep_session") === "1";
+    sessionStorage.removeItem("mlops_keep_session");
+  } catch { /* ignore */ }
+
+  // Reload (or cold open without a keep flag): restore v1 and clear drift artifacts.
+  // Returning from Data Specification: keep version and restore the drift meter.
+  if (isReload || !keep) {
+    await resetSession();
+    return;
+  }
+  await loadHealth();
+  await restoreDriftFromServer();
+}
+
+async function predict() {
+  const btn = document.getElementById("predictBtn");
+  const box = document.getElementById("predResult");
+  btn.disabled = true; btn.textContent = "Evaluating…";
+  const record = {};
+  for (const key of Object.keys(FIELDS)) record[key] = parseFloat(document.getElementById("f_" + key).value);
+  try {
+    const r = await fetch("/predict", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ records: [record] }),
+    });
+    const d = await r.json();
+    if (!r.ok) throw new Error(JSON.stringify(d.detail));
+    const item = d.results[0];
+    const prob = (item.churn_probability * 100).toFixed(1);
+    const churn = item.prediction === 1;
+    box.className = "finding show" + (churn ? " attn" : "");
+    document.getElementById("predHeadline").innerHTML = churn
+      ? `Classification: <span class="figure">churn</span> · P(churn) = <span class="figure">${prob}%</span>`
+      : `Classification: retention · P(churn) = <span class="figure">${prob}%</span>`;
+    document.getElementById("predWhy").textContent = churn
+      ? "The feature vector matches historical attrition patterns: short tenure, month-to-month contract, elevated support activity, and payment delay. In production, this classification would trigger a retention intervention."
+      : "The feature vector is consistent with historically retained subscribers. No intervention is indicated.";
+  } catch (e) {
+    box.className = "finding show attn";
+    document.getElementById("predHeadline").textContent = "Evaluation error";
+    document.getElementById("predWhy").textContent = String(e);
+  }
+  btn.disabled = false; btn.textContent = "Evaluate subscriber";
+}
+
+function showDrift(d) {
+  const pct = Math.round(d.drift_share * 100);
+  const thr = Math.round(d.threshold * 100);
+  const detected = d.drift_detected;
+  document.getElementById("driftBox").classList.add("show");
+
+  const state = document.getElementById("driftState");
+  state.textContent = detected ? "Drift detected" : "Distributions aligned";
+  state.className = "state " + (detected ? "attn" : "ok");
+
+  document.getElementById("driftFigure").textContent = `${pct}% drifted · threshold ${thr}%`;
+
+  const fill = document.getElementById("driftFill");
+  fill.style.width = Math.max(pct, 2) + "%";
+  fill.className = "meter-fill" + (detected ? " attn" : "");
+  document.getElementById("driftTick").style.left = thr + "%";
+
+  document.getElementById("driftText").textContent = detected
+    ? "The incoming cohort diverges from the reference distribution. The serving model was not trained on data of this form; proceed to Stage 04."
+    : "The incoming cohort remains statistically consistent with the reference data. No retraining is required.";
+}
+
+async function checkDrift() {
+  const btn = document.getElementById("driftBtn");
+  btn.disabled = true; btn.textContent = "Analyzing… (~10 s)";
+  try {
+    const r = await fetch("/monitor/drift");
+    showDrift(await r.json());
+  } catch (e) { alert("Drift analysis failed: " + e); }
+  btn.disabled = false; btn.textContent = "Execute drift analysis";
+}
+
+async function simulateWave() {
+  const btn = document.getElementById("waveBtn");
+  btn.disabled = true; btn.textContent = "Synthesizing…";
+  try {
+    const r = await fetch("/data/simulate-wave", { method: "POST" });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.detail || "failed");
+    document.getElementById("driftBox").classList.add("show");
+    document.getElementById("waveText").textContent =
+      `Incoming cohort synthesized (shift magnitude ${d.drift_strength}). Executing analysis…`;
+    await checkDrift();
+    document.getElementById("waveText").textContent =
+      `Incoming cohort synthesized (shift magnitude ${d.drift_strength}). The figures above reflect the new cohort. Inspect the Data Specification page for aggregate differences.`;
+  } catch (e) { alert("Cohort synthesis failed: " + e); }
+  btn.disabled = false; btn.textContent = "Synthesize incoming cohort";
+}
+
+async function retrain() {
+  const btn = document.getElementById("retrainBtn");
+  const log = document.getElementById("retrainLog");
+  btn.disabled = true; btn.textContent = "Executing… (~20 s)";
+  log.className = "terminal show";
+  log.textContent = "[1/3] evaluating drift on current datasets…";
+  try {
+    const r = await fetch("/retrain", { method: "POST" });
+    const d = await r.json();
+    if (d.retrained) {
+      const t = d.training_result;
+      const before = Math.round((d.drift_before || {}).drift_share * 100);
+      const after = d.drift_after ? Math.round(d.drift_after.drift_share * 100) : "–";
+      log.textContent =
+        `[1/3] drift prior to retraining ......... ${before}%  (threshold exceeded)\n` +
+        `[2/3] reference cohort realigned; classifier retrained\n` +
+        `[3/3] registered model version v${t.model_version} · accuracy ${(t.accuracy * 100).toFixed(1)}%\n` +
+        `      drift after retraining ........... ${after}%\n\n` +
+        `outcome: nominal. near-zero drift indicates the model is aligned\n` +
+        `with the incoming cohort. stage 01 has been updated automatically.\n` +
+        `synthesize a new cohort in stage 03 to repeat the cycle.\n` +
+        `reload this page (or reset demonstration session) to return to model version 1.`;
+      loadHealth();
+      if (d.drift_after) showDrift(d.drift_after);
+    } else {
+      log.textContent =
+        "[1/3] evaluating drift on current datasets… no drift detected.\n" +
+        "outcome: retraining not indicated; the serving model remains valid.\n" +
+        "synthesize an incoming cohort in stage 03 to induce drift.";
+    }
+  } catch (e) {
+    log.textContent = "retraining failed: " + e;
+  }
+  btn.disabled = false; btn.textContent = "Evaluate drift and retrain";
+}
+
+boot();
+</script>
+</body>
+</html>
